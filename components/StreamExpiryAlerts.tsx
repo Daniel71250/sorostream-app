@@ -6,7 +6,11 @@ import type { StreamData } from "@/src/lib/sorostream";
 
 interface StreamExpiryAlertsProps {
   streams: StreamData[];
-  /** The wallet address of the current user (to identify received streams). */
+  /**
+   * The wallet address of the current user. Alerts are shown for streams the
+   * user receives (prompting a claim) and for streams the user sends
+   * (prompting a top-up or extension before the stream ends — issue #1053).
+   */
   currentAddress: string;
 }
 
@@ -46,8 +50,8 @@ export default function StreamExpiryAlerts({ streams, currentAddress }: StreamEx
   const alerts = useMemo(() => {
     return streams
       .filter((s) => {
-        // Only received (not sent) streams for this user
-        if (s.recipient !== currentAddress) return false;
+        // Streams this user either receives or sends (#1053)
+        if (s.recipient !== currentAddress && s.sender !== currentAddress) return false;
         // Only active streams
         if (s.status !== "Active") return false;
         const endMs = new Date(s.endTime).getTime();
@@ -71,7 +75,9 @@ export default function StreamExpiryAlerts({ streams, currentAddress }: StreamEx
           timeLabel = `${hoursLeft} hour${hoursLeft !== 1 ? "s" : ""}`;
         }
 
-        return { stream: s, isUrgent, timeLabel };
+        const isSender = s.recipient !== currentAddress;
+
+        return { stream: s, isUrgent, timeLabel, isSender };
       })
       .sort((a, b) => {
         const aEnd = new Date(a.stream.endTime).getTime();
@@ -94,7 +100,7 @@ export default function StreamExpiryAlerts({ streams, currentAddress }: StreamEx
 
   return (
     <div className="mb-6 space-y-2" role="region" aria-label="Stream expiry alerts">
-      {alerts.map(({ stream, isUrgent, timeLabel }) => (
+      {alerts.map(({ stream, isUrgent, timeLabel, isSender }) => (
         <div
           key={stream.id}
           role="alert"
@@ -149,9 +155,10 @@ export default function StreamExpiryAlerts({ streams, currentAddress }: StreamEx
                 <span className="font-bold">{timeLabel}</span>
               </p>
               <p className="text-xs opacity-80 mt-0.5 truncate">
-                From{" "}
+                {isSender ? "To" : "From"}{" "}
                 <span className="font-mono">
-                  {stream.sender.slice(0, 6)}…{stream.sender.slice(-4)}
+                  {(isSender ? stream.recipient : stream.sender).slice(0, 6)}…
+                  {(isSender ? stream.recipient : stream.sender).slice(-4)}
                 </span>{" "}
                 · {(stream.deposit / 10_000_000).toFixed(2)} {stream.token}
               </p>
@@ -181,7 +188,7 @@ export default function StreamExpiryAlerts({ streams, currentAddress }: StreamEx
               >
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              Claim Now
+              {isSender ? "Extend or Top Up" : "Claim Now"}
             </Link>
             <button
               onClick={() => dismiss(stream.id)}

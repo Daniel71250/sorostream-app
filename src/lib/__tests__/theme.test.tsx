@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider, useTheme } from "@/src/lib/theme";
 
@@ -84,5 +84,36 @@ describe("ThemeProvider", () => {
       expect(screen.getByTestId("system")).toHaveTextContent("true");
       expect(localStorage.getItem("sorostream_theme")).toBeNull();
     });
+  });
+
+  it("ignores cross-tab storage events for unrelated keys (#1125)", async () => {
+    installMatchMedia(false);
+    localStorage.setItem("sorostream_theme", "dark");
+
+    render(
+      <ThemeProvider>
+        <ThemeConsumer />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("theme")).toHaveTextContent("dark");
+      expect(screen.getByTestId("system")).toHaveTextContent("false");
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: "sorostream-network",
+          oldValue: "testnet",
+          newValue: "light",
+        }),
+      );
+    });
+
+    expect(screen.getByTestId("theme")).toHaveTextContent("dark");
+    expect(screen.getByTestId("system")).toHaveTextContent("false");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(localStorage.getItem("sorostream_theme")).toBe("dark");
   });
 });
