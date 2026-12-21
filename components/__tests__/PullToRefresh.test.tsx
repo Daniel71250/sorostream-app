@@ -92,4 +92,81 @@ describe("PullToRefresh", () => {
     expect(onRefresh).not.toHaveBeenCalled();
     expect(shell).toContainElement(list);
   });
+  it("collapses the indicator back to 0 when the swipe reverses mid-gesture (#1132)", () => {
+    const onRefresh = vi.fn().mockResolvedValue(undefined);
+    render(
+      <PullToRefresh onRefresh={onRefresh}>
+        <div>Stream List Content</div>
+      </PullToRefresh>
+    );
+    const container = screen.getByTestId("pull-to-refresh-container");
+    const indicator = screen.getByTestId("pull-to-refresh-indicator");
+
+    // Pull down well past the 60px threshold (150px * 0.5 damping = 75px).
+    fireEvent.touchStart(container, { touches: [{ clientY: 50 }] });
+    fireEvent.touchMove(container, { touches: [{ clientY: 200 }] });
+    expect(indicator.style.height).toBe("75px");
+    expect(screen.getByText("Release to refresh")).toBeInTheDocument();
+
+    // Reverse direction above the starting point before releasing.
+    fireEvent.touchMove(container, { touches: [{ clientY: 30 }] });
+    expect(indicator.style.height).toBe("0px");
+    expect(screen.getByText("Pull down to refresh")).toBeInTheDocument();
+
+    fireEvent.touchEnd(container);
+    expect(indicator.style.height).toBe("0px");
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it("ignores the whole gesture when disabled, even past the threshold (#1133)", () => {
+    const onRefresh = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
+      <PullToRefresh onRefresh={onRefresh} disabled>
+        <div>Stream List Content</div>
+      </PullToRefresh>
+    );
+    const container = screen.getByTestId("pull-to-refresh-container");
+    const indicator = screen.getByTestId("pull-to-refresh-indicator");
+
+    fireEvent.touchStart(container, { touches: [{ clientY: 50 }] });
+    fireEvent.touchMove(container, { touches: [{ clientY: 200 }] });
+    expect(indicator.style.height).toBe("0px");
+    fireEvent.touchEnd(container);
+    expect(onRefresh).not.toHaveBeenCalled();
+
+    // The identical gesture does trigger a refresh once enabled.
+    rerender(
+      <PullToRefresh onRefresh={onRefresh}>
+        <div>Stream List Content</div>
+      </PullToRefresh>
+    );
+    fireEvent.touchStart(container, { touches: [{ clientY: 50 }] });
+    fireEvent.touchMove(container, { touches: [{ clientY: 200 }] });
+    fireEvent.touchEnd(container);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reuse a stale start position from an enabled gesture once disabled (#1133)", () => {
+    const onRefresh = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
+      <PullToRefresh onRefresh={onRefresh}>
+        <div>Stream List Content</div>
+      </PullToRefresh>
+    );
+    const container = screen.getByTestId("pull-to-refresh-container");
+
+    // Start a gesture while enabled, then disable before it continues.
+    fireEvent.touchStart(container, { touches: [{ clientY: 50 }] });
+    rerender(
+      <PullToRefresh onRefresh={onRefresh} disabled>
+        <div>Stream List Content</div>
+      </PullToRefresh>
+    );
+    fireEvent.touchStart(container, { touches: [{ clientY: 50 }] });
+    fireEvent.touchMove(container, { touches: [{ clientY: 200 }] });
+    fireEvent.touchEnd(container);
+
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(screen.getByTestId("pull-to-refresh-indicator").style.height).toBe("0px");
+  });
 });
