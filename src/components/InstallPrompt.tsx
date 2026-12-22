@@ -8,6 +8,16 @@ import {
 } from "@/src/lib/pwa";
 
 const DISMISSED_KEY = "sorostream-pwa-dismissed";
+/**
+ * Visit tracking uses two storages on purpose:
+ * - VISIT_COUNT_KEY lives in localStorage, so the cumulative visit count
+ *   survives tab closes and browser restarts.
+ * - SESSION_COUNTED_KEY lives in sessionStorage and only guards against
+ *   counting the same tab session twice (e.g. on remounts or reloads).
+ * Closing and reopening the browser clears the session guard but not the
+ * cumulative count, so visits accumulate across many short sessions while
+ * each session is still counted at most once.
+ */
 const VISIT_COUNT_KEY = "sorostream_visit_count";
 const SESSION_COUNTED_KEY = "sorostream_session_counted";
 

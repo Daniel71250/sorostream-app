@@ -39,6 +39,21 @@ let _deferredPrompt: DeferredPromptEvent | null = null;
 let _captured = false;
 const _listeners = new Set<(e: DeferredPromptEvent | null) => void>();
 
+/**
+ * Notify every subscriber of the current prompt state. Each listener is
+ * isolated so one throwing callback can't prevent later listeners from being
+ * called (or leave the module in a half-updated state).
+ */
+function notifyListeners(e: DeferredPromptEvent | null): void {
+  _listeners.forEach((fn) => {
+    try {
+      fn(e);
+    } catch (err) {
+      console.error("[PWA] install prompt listener failed:", err);
+    }
+  });
+}
+
 /** Call once at app startup to capture the browser's install prompt event. */
 export function captureDeferredPrompt(): void {
   if (typeof window === "undefined" || _captured) return;
@@ -47,12 +62,13 @@ export function captureDeferredPrompt(): void {
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault(); // prevent automatic mini-infobar
     _deferredPrompt = e as DeferredPromptEvent;
-    _listeners.forEach((fn) => fn(_deferredPrompt));
+    notifyListeners(_deferredPrompt);
   });
 
   window.addEventListener("appinstalled", () => {
+    // Reset state before notifying so it is cleared even if a listener throws.
     _deferredPrompt = null;
-    _listeners.forEach((fn) => fn(null));
+    notifyListeners(null);
   });
 }
 
@@ -71,6 +87,6 @@ export async function triggerInstallPrompt(): Promise<"accepted" | "dismissed" |
   await _deferredPrompt.prompt();
   const { outcome } = await _deferredPrompt.userChoice;
   _deferredPrompt = null;
-  _listeners.forEach((fn) => fn(null));
+  notifyListeners(null);
   return outcome;
 }
