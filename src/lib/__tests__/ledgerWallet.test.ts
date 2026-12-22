@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   Keypair,
   Account,
@@ -33,7 +33,7 @@ vi.mock("@ledgerhq/hw-app-str", () => ({
   default: StrMock,
 }));
 
-import { ledgerAdapter, LEDGER_STELLAR_PATH } from "@/src/lib/wallets";
+import { ledgerAdapter, LEDGER_STELLAR_PATH, isWebUsbSupported } from "@/src/lib/wallets";
 
 function buildXdr() {
   const tx = new TransactionBuilder(new Account(keypair.publicKey(), "1"), {
@@ -108,5 +108,42 @@ describe("ledgerAdapter", () => {
 
     await expect(ledgerAdapter.getPublicKey()).rejects.toThrow("Locked device");
     expect(transport.close).toHaveBeenCalled();
+  });
+});
+
+describe("withLedgerStellarApp", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    ledgerAdapter.disconnect();
+    transport.close.mockResolvedValue(undefined);
+    openConnected.mockResolvedValue(null);
+    create.mockResolvedValue(transport);
+  });
+
+  it("closes the transport exactly once and rethrows the original error when fn throws", async () => {
+    const error = new Error("fn failed");
+    getPublicKey.mockRejectedValue(error);
+
+    await expect(ledgerAdapter.getPublicKey()).rejects.toBe(error);
+    expect(transport.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("isWebUsbSupported", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns false when navigator exists but has no usb property", () => {
+    vi.stubGlobal("navigator", { userAgent: "Firefox" });
+
+    expect(() => isWebUsbSupported()).not.toThrow();
+    expect(isWebUsbSupported()).toBe(false);
+  });
+
+  it("returns false when navigator.usb is undefined", () => {
+    vi.stubGlobal("navigator", { usb: undefined });
+
+    expect(isWebUsbSupported()).toBe(false);
   });
 });
