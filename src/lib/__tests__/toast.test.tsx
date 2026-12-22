@@ -200,3 +200,63 @@ describe('ToastProvider — upsertPersistentToast with action', () => {
     expect(firstClick).not.toHaveBeenCalled();
   });
 });
+
+describe('ToastProvider — upsertPersistentToast action preservation (#1126)', () => {
+  it('keeps the existing action when a later update omits the action parameter', () => {
+    renderToasts();
+    const onClick = vi.fn();
+
+    act(() => {
+      controls.upsert('key-1126', 'Original message', 'info', { label: 'Undo', onClick });
+    });
+    act(() => {
+      controls.upsert('key-1126', 'Updated message');
+    });
+
+    expect(screen.queryByText('Original message')).not.toBeInTheDocument();
+    expect(screen.getByText('Updated message')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    fireEvent.click(undo);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ToastProvider — removeToast with multiple persistent toasts (#1127)', () => {
+  it('clears only the persistentMap entry for the removed id', () => {
+    renderToasts();
+    let idA!: number;
+    let idB!: number;
+
+    act(() => {
+      idA = controls.upsert('key-a', 'Toast A') as unknown as number;
+      idB = controls.upsert('key-b', 'Toast B') as unknown as number;
+    });
+    expect(idA).not.toBe(idB);
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+
+    act(() => { controls.remove(idA); });
+    expect(screen.queryByText('Toast A')).not.toBeInTheDocument();
+    expect(screen.getByText('Toast B')).toBeInTheDocument();
+
+    // key-b's mapping is intact: upserting it updates in place with the same id.
+    let idB2!: number;
+    act(() => {
+      idB2 = controls.upsert('key-b', 'Toast B updated') as unknown as number;
+    });
+    expect(idB2).toBe(idB);
+    expect(screen.queryByText('Toast B')).not.toBeInTheDocument();
+    expect(screen.getByText('Toast B updated')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+    // key-a's mapping was deleted: upserting it creates a brand-new toast.
+    let idA2!: number;
+    act(() => {
+      idA2 = controls.upsert('key-a', 'Toast A again') as unknown as number;
+    });
+    expect(idA2).not.toBe(idA);
+    expect(screen.getByText('Toast A again')).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+});
