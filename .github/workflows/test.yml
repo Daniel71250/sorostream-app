@@ -18,6 +18,8 @@ jobs:
       - run: npm run lint
       - name: Dead-code detection
         run: npm run detect-dead-code
+      - name: Check storage keys
+        run: npm run check-storage-keys
       - name: Unit tests
         run: npm run test:run
       - name: Build

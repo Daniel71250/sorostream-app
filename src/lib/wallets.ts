@@ -18,7 +18,7 @@ export const freighterAdapter: WalletAdapter = {
     return !!(window as any).freighter;
   },
   async getPublicKey() {
-    return (window as any).freighter.getPublicKey();
+    return (window as any).freighter?.getPublicKey?.();
   },
   async signTransaction(xdr) {
     return signWithFreighter(xdr);
@@ -105,6 +105,7 @@ export const ledgerAdapter: WalletAdapter = {
     return typeof window !== "undefined" && isWebUsbSupported();
   },
   async getPublicKey() {
+    ledgerPublicKey = null;
     const { StrKey } = await import("@stellar/stellar-sdk");
     const { rawPublicKey } = await withLedgerStellarApp((app) =>
       app.getPublicKey(LEDGER_STELLAR_PATH),

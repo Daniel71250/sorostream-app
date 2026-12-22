@@ -59,17 +59,14 @@ export default function InstallPrompt() {
     return () => clearTimeout(timer);
   }, [isStandalone]);
 
-  // Show the banner if second visit on mobile browsers OR canInstall + engagement met
+  // Show the banner if second visit OR canInstall + engagement met
   useEffect(() => {
     if (typeof window === "undefined" || isStandalone) return;
     if (sessionStorage.getItem(DISMISSED_KEY)) return;
 
     const visits = parseInt(localStorage.getItem(VISIT_COUNT_KEY) || "0", 10);
-    const isMobile =
-      typeof navigator !== "undefined" &&
-      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
-    if (visits >= 2 || (canInstall && engagementMet) || (isMobile && visits >= 2)) {
+    if (visits >= 2 || (canInstall && engagementMet)) {
       setVisible(true);
     }
   }, [canInstall, engagementMet, isStandalone]);
